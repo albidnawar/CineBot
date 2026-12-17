@@ -1,0 +1,23 @@
+# private: your login session, Telegram token and personal settings
+auth_state.json
+secrets.json
+settings.json
+
+# the bot's own Chrome profile (cookies, history, extensions) - never share
+chrome-profile/
+
+# runtime files made while the bot runs
+__pycache__/
+*.pyc
+crash.log
+net_history.jsonl
+net_history.jsonl.tmp
+venues_cache.json
+
+# personal research snapshots and screenshots (not used by the program)
+spiderman_shows.json
+bali_bookable.json
+hall_*.png
+
+# set up for one specific laptop's power plan
+Undo lid-close setting.bat

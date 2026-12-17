@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cineplex Seat Bot</title>
+<style>
+  :root {
+    --bg:#f6f4f8; --card:#fff; --ink:#1d1a22; --muted:#6b6676; --line:#e3dfe9;
+    --brand:#7f3e98; --brand-ink:#fff; --ok:#1b7f4b; --warn:#b4540a; --bad:#b3261e; --chip:#efe8f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141217; --card:#1e1b23; --ink:#efecf3; --muted:#a29bb0; --line:#322d3b;
+            --brand:#b57bd0; --brand-ink:#14101a; --ok:#58c98d; --warn:#f0a35e; --bad:#ff8a80; --chip:#2b2433; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:15px; margin:0 0 12px; letter-spacing:.02em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .pill { padding:4px 12px; border-radius:99px; font-weight:600; font-size:13px; background:var(--chip); }
+  .pill.on { background:var(--ok); color:#fff; }
+  label { display:block; font-weight:600; font-size:13px; margin-bottom:4px; }
+  select, input[type=time] { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  input[type=text], input[type=date], input[type=number], input[type=password] {
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  input:focus-visible, button:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+  .grid { display:grid; gap:14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .hint { color:var(--muted); font-size:13px; margin-top:4px; }
+  .branches { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:6px 14px; }
+  .branches label { font-weight:400; font-size:14px; display:flex; gap:8px; align-items:center; margin:0; padding:4px 0; }
+  button { font:inherit; font-weight:600; border:0; border-radius:8px; padding:10px 18px; cursor:pointer; }
+  .primary { background:var(--brand); color:var(--brand-ink); }
+  .ghost { background:var(--chip); color:var(--ink); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  pre { margin:0; max-height:220px; overflow:auto; font:12.5px/1.5 ui-monospace, Consolas, monospace; white-space:pre-wrap; }
+  .err { color:var(--bad); } .okc { color:var(--ok); } .warnc { color:var(--warn); }
+  .muted { color:var(--muted); }
+  .sw { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  #netRange button { padding:5px 11px; font-size:13px; }
+  #netRange button.on { background:var(--brand); color:var(--brand-ink); }
+  .chip { display:inline-block; background:var(--chip); border-radius:6px; padding:2px 8px; margin:2px 4px 2px 0; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cineplex Seat Bot</h1>
+    <span id="pill" class="pill">Stopped</span>
+  </header>
+
+  <div id="staleBar" class="card" style="display:none;background:#b45309;color:#fff;border-color:#b45309">
+    <b>⚠️ The bot's program files changed after this copy started, so it is still running OLD code.</b>
+    Close the black bot window (or press Ctrl+C in it), then double-click the Desktop "Cineplex Bot" shortcut again.
+  </div>
+  <div id="alarmBar" class="card" style="display:none;background:#c40000;color:#fff;border-color:#c40000">
+    <div class="row" style="justify-content:space-between">
+      <b style="font-size:18px">🔔 The alarm is ringing. Seats are available or held: go and book!</b>
+      <button id="alarmStopTop" type="button" style="background:#fff;color:#c40000;font-size:16px">STOP ALARM</button>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>1 · What to watch</h2>
+    <div class="grid">
+      <div style="grid-column: 1 / -1">
+        <label for="movie">Movie name</label>
+        <input id="movie" type="text" placeholder="e.g. Avengers: Doomsday" autocomplete="off">
+        <div id="matchInfo" class="hint">Type part of the title. Every word you type must appear in the movie name.</div>
+      </div>
+      <div><label for="dfrom">From date</label><input id="dfrom" type="date"></div>
+      <div><label for="dto">To date</label><input id="dto" type="date"></div>
+    </div>
+    <div id="horizon" class="hint"></div>
+
+    <div style="margin-top:16px">
+      <div class="row" style="justify-content:space-between">
+        <label style="margin:0">Branches (pick one or more)</label>
+        <button class="ghost" id="allBtn" type="button" style="padding:4px 12px">Select all</button>
+      </div>
+      <div id="branches" class="branches" style="margin-top:6px">Loading branches…</div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div><label for="fmt">Show format</label>
+        <select id="fmt"><option value="any">2D and 3D (both)</option><option value="3D">3D only</option></select>
+        <div class="hint">Applies to alerts and holds. With "3D only", 2D shows are ignored.</div></div>
+      <div><label for="seats">Seats to hold (your group size)</label><input id="seats" type="number" min="1" max="10" value="2">
+        <div class="hint">Tries to seat everyone side by side in one row. If it can't, it takes a block of at least 2 in your preferred row (never a lone seat) and puts the rest together in the row right behind it, lined up with the first block. No pair together in a hall? It moves on to the next show / hall, then the next branch.</div></div>
+      <div><label for="trow">Preferred row (letter)</label><select id="trow"></select>
+        <div class="hint">A = the row nearest the screen. Cheapest price category first. If your row is full, it tries the next rows toward the back one by one (D, then E, F, G…, seats straight under the SCREEN first), and only after the last row goes back toward the screen (C, B, A).</div></div>
+      <div><label for="interval">Check every (seconds)</label><input id="interval" type="number" min="5" value="10"></div>
+      <div><label for="launchAt">Launch time (optional, Dhaka time)</label><input id="launchAt" type="datetime-local">
+        <div class="hint">If you know when tickets go on sale, set it. From 2 minutes before to 10 minutes after, the bot checks every 2 seconds with a shorter timeout, then goes back to normal. Leave empty to always use the interval above.</div></div>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <div><label for="autoBranch">Auto "ready to book" at first-choice branch</label>
+        <select id="autoBranch"><option value="">Off (I tap a button myself)</option></select>
+        <div class="hint">The moment tickets appear there, the alarm rings, the seat page opens on this PC and the bot tells you which seats to tap. The site now makes a <b>person</b> pass a security check before any hold, so the last step (pass the check, tap the seats, pay) is yours. If the site ever drops the check, the bot goes back to holding the seats itself. It picks the earliest matching show; if that show has no usable seats it moves on to the next one. It fires <b>once</b>, then switches itself off (send /arm in Telegram to re-arm). If tickets already exist when you press Start, it fires right away.</div></div>
+      <div><label for="autoFrom">Only showtimes from</label><input id="autoFrom" type="time">
+        <div class="hint">Optional. Leave both empty for any time.</div></div>
+      <div><label for="autoTo">Until</label><input id="autoTo" type="time"></div>
+      <div><label for="autoPick">Which show to take first</label>
+        <select id="autoPick"><option value="first">First show in the time window</option><option value="last">Last show in the time window</option></select>
+        <div class="hint">Earliest date first. Inside that day it takes the first or the last showtime in your window, then moves on to the next one if that show has no usable seats.</div></div>
+      <div><label for="autoBranch2">Second-choice branch</label>
+        <select id="autoBranch2"><option value="">None</option></select>
+        <div class="hint">Used only if the first-choice branch has no show with usable seats. Must be ticked above.</div></div>
+      <div><label for="autoBranch3">Third-choice branch</label>
+        <select id="autoBranch3"><option value="">None</option></select></div>
+      <div style="grid-column: 1 / -1">
+        <label style="display:block;margin:4px 0"><input type="checkbox" id="autoFb2d"> With "3D only": if no 3D show works, also try 2D shows (same branch order)</label>
+        <label style="display:block;margin:4px 0"><input type="checkbox" id="autoWiden"> If nothing in my time window works, try any showtime (same order)</label>
+        <div class="hint">Order tried: first-choice branch, then second, then third (all inside your time window and format); then 2D if ticked; then any showtime if ticked. If only a fallback branch has shows so far, the bot waits up to 20 seconds for the first-choice branch before settling.</div>
+      </div>
+    </div>
+
+    <div style="margin-top:16px">
+      <label for="readyBrowser" style="font-weight:600">Open the seat page in</label>
+      <select id="readyBrowser" style="max-width:420px"><option value="default">My normal browser (log in to Star Cineplex there once)</option><option value="bot">Chrome with the bot's profile (the one you used for "Log in")</option></select>
+      <div class="hint" style="margin-bottom:10px">Pick the browser where you are already logged in to starcineplex.com. A normal browser is the likeliest to pass the security check without any clicks.</div>
+      <label for="readyTabs" style="font-weight:600">Seat pages to open (best show + backups)</label>
+      <input id="readyTabs" type="number" min="1" max="8" value="5" style="max-width:100px">
+      <div class="hint" style="margin-bottom:10px">Besides the best show, the bot opens a tab for each next show (in your priority order) that <b>still has the seats you asked for</b> (with 2 people: a real pair side by side). You land on the best show's tab; the backups are to its left, nearest = next best. If the best seats go before you tap, just switch tabs. 1 = only the best show.</div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="alarmOn" checked> Loud alarm on this laptop when seats are available / held</label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:4px"><input type="checkbox" id="alarmVol" checked> Turn the volume up to maximum when it rings (it is not turned back down afterwards)</label>
+      <div class="row" style="margin-top:8px">
+        <button id="alarmTest" class="ghost" type="button">Test the alarm (10 s, loud)</button>
+        <button id="alarmStop" class="ghost" type="button">Stop alarm</button>
+      </div>
+      <div class="hint">A siren plays and a flashing red window with a big STOP button appears on top of everything. It also stops when you press Stop here, send <b>/stopalarm</b> to the Telegram bot, when the hold ends (paid or expired), or by itself after 4 minutes.</div>
+    </div>
+
+    <div class="row" style="margin-top:18px">
+      <button id="startBtn" class="primary" type="button">Start monitoring</button>
+      <button id="stopBtn" class="ghost" type="button">Stop</button>
+      <span id="formMsg" class="err"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Live status</h2>
+    <div id="liveInfo" class="muted">Not running.</div>
+    <div id="found" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card" id="netCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">Network · is your internet up?</h2>
+      <span id="netRange" class="row" style="gap:4px">
+        <button type="button" class="ghost" data-h="0.25">15 min</button>
+        <button type="button" class="ghost" data-h="1">1 hour</button>
+        <button type="button" class="ghost" data-h="6">6 hours</button>
+        <button type="button" class="ghost" data-h="24">24 hours</button>
+      </span>
+    </div>
+    <div id="netNow" style="font-weight:600">Measuring…</div>
+    <div id="netStats" class="hint"></div>
+    <canvas id="netGraph" style="width:100%;height:190px;display:block;margin-top:10px;touch-action:none"
+            role="img" aria-label="Graph of your internet connection over time"></canvas>
+    <div id="netTip" class="hint" style="min-height:20px">Move the mouse over the graph to see the exact time and speed.</div>
+    <div class="hint" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px">
+      <span><i class="sw" style="background:#2a9d5c"></i>Working</span>
+      <span><i class="sw" style="background:#d4a017"></i>Only Telegram unreachable</span>
+      <span><i class="sw" style="background:#e07b00"></i>Cinema site not answering</span>
+      <span><i class="sw" style="background:#8e44ad"></i>DNS lookup failing</span>
+      <span><i class="sw" style="background:#c40000"></i>No internet</span>
+      <span><i class="sw" style="background:#9a95a3"></i>No data (laptop asleep or bot closed)</span>
+    </div>
+    <div id="netOut" style="margin-top:10px"></div>
+    <div class="hint">Every 5 seconds the bot tests your connection: a plain internet connection, the same name lookup it does for the cinema, the cinema server, and Telegram. The line is how long the cinema server took to answer (lower is better). The last 24 hours are kept, even across a restart.</div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Telegram alerts and holds</h2>
+    <div class="grid">
+      <div><label for="token">Bot token</label><input id="token" type="password" placeholder="from @BotFather" autocomplete="off">
+        <div id="tokenHint" class="hint"></div></div>
+      <div><label for="chat">Your chat ID</label><input id="chat" type="text" placeholder="e.g. 123456789" autocomplete="off">
+        <div class="hint">Send any message to your bot, then pick your chat below.</div></div>
+    </div>
+    <div id="seen" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="saveTg" class="primary" type="button">Save</button>
+      <button id="testTg" class="ghost" type="button">Send test message</button>
+      <span id="tgMsg" class="muted"></span>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <div id="loginInfo"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="testHold" class="ghost" type="button">Run a test hold</button>
+      <span id="testMsg" class="muted"></span>
+    </div>
+    <div class="hint">Checks login, show list, seat map and seat picking on a quiet show open today and reports the timings on Telegram. If the site needs its human security check (it does for every show right now) no hold is sent; if the check is ever dropped it does a real trial hold that releases by itself after about 2 minutes. Same as sending /test to the bot. Don't run it just before a launch.</div>
+  </section>
+
+  <section class="card">
+    <h2>Log</h2>
+    <pre id="log" class="muted"></pre>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let formLoaded = false, venues = [];
+const ROW_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+$('trow').innerHTML = ROW_LETTERS.split('').map(l => `<option value="${l}">${l}</option>`).join('');
+$('trow').value = 'D';
+const asLetter = v => /^\d+$/.test(String(v)) ? ROW_LETTERS[Math.min(Math.max(+v,1),ROW_LETTERS.length)-1] : String(v||'D').toUpperCase();
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const selected = () => [...document.querySelectorAll('#branches input:checked')].map(i => i.value);
+
+// The settings as the form shows them right now (used for Start and for the browser-side draft).
+const formPayload = () => ({
+  movie: $('movie').value, date_from: $('dfrom').value, date_to: $('dto').value,
+  venue_ids: selected(), seats: +$('seats').value, target_row: $('trow').value, interval: +$('interval').value,
+  auto_branch: $('autoBranch').value, auto_from: $('autoFrom').value, auto_to: $('autoTo').value,
+  fmt: $('fmt').value, auto_pick: $('autoPick').value, launch_at: $('launchAt').value,
+  auto_fallbacks: [$('autoBranch2').value, $('autoBranch3').value].filter(Boolean),
+  auto_fallback_2d: $('autoFb2d').checked, auto_widen: $('autoWiden').checked,
+  alarm: $('alarmOn').checked, alarm_volume: $('alarmVol').checked, ready_browser: $('readyBrowser').value,
+  ready_tabs: +$('readyTabs').value || 5
+});
+
+// Unsaved edits are kept in this browser (localStorage), so reloading the page never loses them.
+// The Telegram token / chat boxes are deliberately NOT stored here.
+const DRAFT_KEY = 'cineplexBotDraft';
+let draftOn = false;   // only start saving after the form has been filled, or a reload would overwrite the draft with blanks
+const saveDraft = () => { if (draftOn) try { localStorage.setItem(DRAFT_KEY, JSON.stringify(formPayload())); } catch (e) {} };
+const loadDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { return null; } };
+const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} };
+const sameAsSaved = (d, cfg) => Object.keys(d).every(k => JSON.stringify(d[k]) === JSON.stringify(cfg[k] ?? (Array.isArray(d[k]) ? [] : d[k])));
+document.addEventListener('input', e => { if (!['token', 'chat'].includes(e.target.id)) saveDraft(); });
+document.addEventListener('change', e => { if (!['token', 'chat'].includes(e.target.id)) saveDraft(); });
+
+async function init() {
+  // Keep trying until the bot answers (e.g. it is restarting, or the cinema site is slow): never leave a blank page.
+  for (;;) {
+    try { await initOnce(); $('formMsg').textContent = ''; return; }
+    catch (e) {
+      $('formMsg').textContent = 'Waiting for the bot to answer… (' + e.message + '). Your settings are kept; this page retries by itself.';
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+}
+
+async function initOnce() {
+  const meta = await api('/api/meta');
+  venues = meta.venues;
+  $('dfrom').value = $('dto').value = meta.today;
+  $('dfrom').min = $('dto').min = meta.today;
+  $('horizon').textContent = meta.horizon_days != null
+    ? `The cinema publishes shows about ${meta.horizon_days} days ahead. Dates beyond that have no shows yet; the bot keeps checking and alerts the moment they appear.`
+    : '';
+  $('branches').innerHTML = venues.map(v =>
+    `<label><input type="checkbox" value="${esc(v.id)}"> ${esc(v.name)}</label>`).join('');
+  ['autoBranch', 'autoBranch2', 'autoBranch3'].forEach(id =>
+    $(id).innerHTML = $(id).options[0].outerHTML + venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join(''));
+  refresh();
+  if (!window.__poll) window.__poll = setInterval(refresh, 2500);
+  netRefresh();
+  if (!window.__netPoll) window.__netPoll = setInterval(netRefresh, 5000);
+}
+
+// ---------------------------------------------------------------- network graph
+const NET_COLOR = {up:'#2a9d5c', tg:'#d4a017', site:'#e07b00', dns:'#8e44ad', down:'#c40000'};
+const NET_TEXT = {up:'Everything works', tg:'Only Telegram is unreachable', site:'Cinema site is not answering',
+                  dns:'DNS lookup is failing (internet itself is up)', down:'No internet'};
+let netHours = +(localStorage.getItem('cineplexNetHours') || 1), netData = null, netHover = null;
+const dhakaTime = ts => new Date(ts * 1000).toLocaleTimeString('en-GB', {timeZone:'Asia/Dhaka', hour12:false});
+const dhakaDay = ts => new Date(ts * 1000).toLocaleDateString('en-GB', {timeZone:'Asia/Dhaka', day:'2-digit', month:'short'});
+const dur = s => s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm';
+
+document.querySelectorAll('#netRange button').forEach(b => b.addEventListener('click', () => {
+  netHours = +b.dataset.h; try { localStorage.setItem('cineplexNetHours', netHours); } catch (e) {}
+  netRefresh();
+}));
+
+async function netRefresh() {
+  let d;
+  try { d = await api('/api/net?hours=' + netHours); } catch (e) { return; }
+  netData = d;
+  document.querySelectorAll('#netRange button').forEach(b => b.classList.toggle('on', +b.dataset.h === netHours));
+  const c = d.current, s = d.summary;
+  if (!c) {
+    $('netNow').innerHTML = '<span class="muted">Measuring… (first result in a few seconds)</span>';
+  } else if (c.age > 20) {
+    $('netNow').innerHTML = `<span class="warnc">●</span> No recent measurement (last one ${dur(Math.round(c.age))} ago). The bot may be restarting or the laptop was asleep.`;
+  } else {
+    const parts = [c.site != null ? `cinema site answers in ${Math.round(c.site)} ms` : null,
+                   c.tg != null ? `Telegram ${Math.round(c.tg)} ms` : null].filter(Boolean).join(' · ');
+    $('netNow').innerHTML = `<span style="color:${NET_COLOR[c.state]}">●</span> ${esc(NET_TEXT[c.state])}${parts ? ' — ' + esc(parts) : ''}`;
+  }
+  $('netStats').textContent = s.samples
+    ? `Last ${netHours < 1 ? Math.round(netHours * 60) + ' minutes' : netHours + (netHours === 1 ? ' hour' : ' hours')}: ` +
+      `fully working ${s.uptime_pct}% of the time · ${s.outages} problem${s.outages === 1 ? '' : 's'}` +
+      (s.outages ? ` (longest ${dur(s.longest_s)}, total ${dur(s.down_s)})` : '') +
+      (s.avg_ms != null ? ` · cinema site average ${Math.round(s.avg_ms)} ms, slowest ${Math.round(s.max_ms)} ms` : '')
+    : 'No measurements yet in this period.';
+  const KIND = {down:'No internet', dns:'DNS lookup failing', site:'Cinema site not answering', tg:'Telegram unreachable'};
+  $('netOut').innerHTML = d.outages.length
+    ? `<table><tr><th>Started (Dhaka time)</th><th>Lasted</th><th>What</th></tr>` +
+      d.outages.map(o => `<tr><td>${esc(dhakaDay(o.start))} ${esc(dhakaTime(o.start))}</td><td>${esc(dur(o.seconds))}</td>` +
+        `<td><span style="color:${NET_COLOR[o.kind]}">●</span> ${esc(KIND[o.kind] || o.kind)}</td></tr>`).join('') + '</table>'
+    : (s.samples ? '<div class="okc">No problems in this period.</div>' : '');
+  drawNet();
+}
+
+function drawNet() {
+  const cv = $('netGraph'), d = netData;
+  if (!d) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue('--ink').trim(), muted = css.getPropertyValue('--muted').trim(),
+        card = css.getPropertyValue('--card').trim(), line = css.getPropertyValue('--line').trim();
+  const L = 46, R = 8, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+  const t0 = d.from, t1 = d.now, X = t => L + (t - t0) / (t1 - t0) * pw;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#9a95a3'; g.globalAlpha = .28; g.fillRect(L, T, pw, ph); g.globalAlpha = 1;   // no data
+  const bw = Math.max(2, d.bucket / (t1 - t0) * pw);
+  for (const p of d.points) {
+    const x = X(p.t);
+    g.fillStyle = card; g.globalAlpha = 1; g.fillRect(x, T, bw + .5, ph);
+    if (p.state !== 'up') { g.fillStyle = NET_COLOR[p.state]; g.globalAlpha = .55; g.fillRect(x, T, bw + .5, ph); g.globalAlpha = 1; }
+  }
+  const top = Math.max(100, ...d.points.map(p => p.max || 0));
+  const ceil = top <= 100 ? 100 : top <= 250 ? 250 : top <= 500 ? 500 : Math.ceil(top / 500) * 500;
+  const Y = v => T + ph - Math.min(v, ceil) / ceil * ph;
+  g.strokeStyle = line; g.fillStyle = muted; g.lineWidth = 1; g.font = '11px system-ui, sans-serif'; g.textAlign = 'right';
+  for (const v of [0, ceil / 2, ceil]) {
+    g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(L + pw, Y(v)); g.stroke();
+    g.fillText(Math.round(v) + ' ms', L - 5, Y(v) + 4);
+  }
+  g.textAlign = 'center';
+  for (let i = 0; i <= 4; i++) {
+    const t = t0 + (t1 - t0) * i / 4, x = X(t);
+    g.fillText(dhakaTime(t).slice(0, 5), Math.min(Math.max(x, L + 14), L + pw - 14), H - 6);
+  }
+  g.strokeStyle = ink; g.globalAlpha = .85; g.lineWidth = 1.6; g.lineJoin = 'round';
+  let prev = null; g.beginPath();
+  for (const p of d.points) {
+    if (p.ms == null) { prev = null; continue; }
+    const x = X(p.t) + bw / 2, y = Y(p.ms);
+    if (prev && p.t - prev <= d.bucket * 1.5) g.lineTo(x, y); else g.moveTo(x, y);
+    prev = p.t;
+  }
+  g.stroke(); g.globalAlpha = 1;
+  if (netHover != null) {
+    const x = Math.min(Math.max(netHover, L), L + pw);
+    g.strokeStyle = ink; g.globalAlpha = .5; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.globalAlpha = 1;
+  }
+}
+
+function netPointer(ev) {
+  const cv = $('netGraph'), d = netData;
+  if (!d) return;
+  const r = cv.getBoundingClientRect(), L = 46, R = 8, pw = r.width - L - R;
+  const x = ev.clientX - r.left;
+  if (x < L || x > L + pw) { netHover = null; drawNet(); return; }
+  netHover = x;
+  const t = d.from + (x - L) / pw * (d.now - d.from);
+  const p = d.points.find(q => t >= q.t && t < q.t + d.bucket);
+  $('netTip').textContent = dhakaTime(t) + ' · ' + (p
+    ? NET_TEXT[p.state] + (p.ms != null ? ` · cinema site ${Math.round(p.ms)} ms` + (p.max > p.ms * 1.5 ? ` (slowest ${Math.round(p.max)} ms)` : '') : '')
+    : 'no data (laptop asleep or bot closed)');
+  drawNet();
+}
+$('netGraph').addEventListener('pointermove', netPointer);
+$('netGraph').addEventListener('pointerleave', () => { netHover = null; drawNet(); });
+window.addEventListener('resize', drawNet);
+
+function fillForm(cfg) {
+  if (!cfg || !cfg.movie) return;
+  $('movie').value = cfg.movie; $('dfrom').value = cfg.date_from; $('dto').value = cfg.date_to;
+  $('seats').value = cfg.seats; $('trow').value = asLetter(cfg.target_row); $('interval').value = cfg.interval;
+  $('autoBranch').value = cfg.auto_branch || ''; $('autoFrom').value = cfg.auto_from || ''; $('autoTo').value = cfg.auto_to || '';
+  $('fmt').value = cfg.fmt || 'any'; $('autoPick').value = cfg.auto_pick || 'first';
+  $('launchAt').value = cfg.launch_at || '';
+  const fb = cfg.auto_fallbacks || [];
+  $('autoBranch2').value = fb[0] || ''; $('autoBranch3').value = fb[1] || '';
+  $('autoFb2d').checked = !!cfg.auto_fallback_2d; $('autoWiden').checked = !!cfg.auto_widen;
+  $('alarmOn').checked = cfg.alarm !== false; $('alarmVol').checked = cfg.alarm_volume !== false;
+  $('readyBrowser').value = cfg.ready_browser === 'bot' ? 'bot' : 'default';
+  $('readyTabs').value = cfg.ready_tabs || 5;
+  document.querySelectorAll('#branches input').forEach(i => i.checked = (cfg.venue_ids || []).includes(i.value));
+  checkMatch();
+}
+
+async function refresh() {
+  let s;
+  try { s = await api('/api/status'); } catch (e) { return; }
+  if (!formLoaded) {
+    formLoaded = true;
+    const d = loadDraft();
+    if (d && d.movie && !sameAsSaved(d, s.config)) {
+      fillForm(d);
+      $('formMsg').textContent = 'Restored your unsaved edits from before the reload. Press ' +
+        (s.running ? '"Restart with these settings"' : '"Start monitoring"') + ' to use them. The bot is currently using its last started settings.';
+    } else {
+      fillForm(s.config);
+    }
+    draftOn = true;
+  }
+  $('pill').textContent = s.running ? 'Monitoring' : 'Stopped';
+  $('pill').className = 'pill' + (s.running ? ' on' : '');
+  $('alarmBar').style.display = s.alarm ? 'block' : 'none';
+  $('staleBar').style.display = s.stale ? 'block' : 'none';
+  $('startBtn').textContent = s.running ? 'Restart with these settings' : 'Start monitoring';
+
+  const matched = s.matched.length ? s.matched.map(m => `<span class="chip">${esc(m)}</span>`).join('') : '<span class="warnc">no movie matched yet</span>';
+  $('liveInfo').innerHTML = s.running
+    ? `Last check: <b>${esc(s.last_check || 'starting…')}</b> · Matching movie: ${matched}` +
+      (s.config.auto_branch ? `<div>Auto-hold: <b class="${s.auto_armed ? 'okc' : 'muted'}">${s.auto_armed ? 'ARMED' : 'off (used or disarmed)'}</b></div>` : '') +
+      (s.last_error ? `<div class="err">Last error: ${esc(s.last_error)}</div>` : '')
+    : 'Not running.';
+  $('found').innerHTML = s.running ? (s.found.length
+    ? `<table><tr><th>Date</th><th>Time</th><th>Branch</th><th>Seats free</th><th>From</th></tr>` +
+      s.found.map(f => `<tr><td>${esc(f.date)}</td><td>${esc(f.time)} ${esc(f.format)}</td><td>${esc(f.venue)}</td>` +
+        `<td><b>${f.available}</b> / ${f.total}</td><td>${f.from ? '৳' + f.from / 100 : ''}</td></tr>`).join('') + '</table>'
+    : '<div class="muted">No bookable shows with free seats yet. Still watching…</div>') : '';
+
+  const t = s.telegram;
+  $('tokenHint').textContent = t.token_set ? `Token saved (${t.token_hint}). Leave blank to keep it.` : 'No token saved yet.';
+  if (document.activeElement !== $('chat') && !$('chat').dataset.touched) $('chat').value = t.chat_id;
+  const ids = Object.entries(t.seen_chats);
+  $('seen').innerHTML = ids.length
+    ? 'Chats that messaged your bot: ' + ids.map(([id, n]) => `<button class="ghost" style="padding:3px 10px;margin:2px" onclick="useChat('${esc(id)}')">${esc(n)} (${esc(id)})</button>`).join('')
+    : '';
+
+  const L = s.login;
+  $('loginInfo').innerHTML = L === 'ok'
+    ? '<span class="okc">●</span> Bot login session is active. Alerts, alarm and "ready to book" work. (The site makes you pass a security check before any hold, so you tap the seats yourself.)'
+    : L === 'checking' || L === 'unknown' ? '<span class="muted">Checking login session…</span>'
+    : `<span class="warnc">●</span> The bot\'s own login is not active (${esc(L)}). Alerts, alarm and "ready to book" still work; only automatic holds (if the site drops its security check) need it.<br>
+       <span class="muted">To enable it, run <code>python hold.py login-chrome</code> in the project folder, log in to the site in the Chrome window that opens, press Enter, then restart this app.</span>`;
+
+  $('log').textContent = s.log.join('\n') || '—';
+}
+
+function useChat(id) { $('chat').value = id; $('chat').dataset.touched = '1'; }
+$('chat').addEventListener('input', () => $('chat').dataset.touched = '1');
+
+let matchTimer;
+function checkMatch() {
+  clearTimeout(matchTimer);
+  matchTimer = setTimeout(async () => {
+    const q = $('movie').value.trim();
+    if (!q) { $('matchInfo').textContent = 'Type part of the title. Every word you type must appear in the movie name.'; return; }
+    try {
+      const r = await api('/api/match?name=' + encodeURIComponent(q));
+      $('matchInfo').innerHTML = r.matches.length
+        ? 'Matches: ' + r.matches.map(m => `<span class="chip">${esc(m)}</span>`).join('')
+        : '<span class="warnc">No movie in the catalogue matches yet. You can still start; the bot will keep checking.</span>';
+    } catch (e) {}
+  }, 250);
+}
+$('movie').addEventListener('input', checkMatch);
+
+$('allBtn').onclick = () => {
+  const boxes = [...document.querySelectorAll('#branches input')];
+  const all = boxes.every(b => b.checked);
+  boxes.forEach(b => b.checked = !all);
+  $('allBtn').textContent = all ? 'Select all' : 'Clear all';
+};
+
+$('startBtn').onclick = async () => {
+  $('formMsg').textContent = '';
+  try {
+    await api('/api/start', formPayload());
+    clearDraft();   // what you typed is now the bot's saved search
+    refresh();
+  } catch (e) { $('formMsg').textContent = e.message; }
+};
+$('stopBtn').onclick = async () => { await api('/api/stop', {}); refresh(); };
+
+$('saveTg').onclick = async () => {
+  try {
+    await api('/api/telegram', {token: $('token').value, chat_id: $('chat').value});
+    $('token').value = ''; $('tgMsg').textContent = 'Saved.'; $('tgMsg').className = 'okc'; refresh();
+  } catch (e) { $('tgMsg').textContent = e.message; $('tgMsg').className = 'err'; }
+};
+$('testTg').onclick = async () => {
+  try {
+    const r = await api('/api/telegram/test', {});
+    $('tgMsg').textContent = r.ok ? 'Test message sent. Check Telegram.' : 'Could not send. Save a token and chat ID first (see the log).';
+    $('tgMsg').className = r.ok ? 'okc' : 'err';
+  } catch (e) { $('tgMsg').textContent = e.message; $('tgMsg').className = 'err'; }
+};
+
+const stopAlarm = async () => { try { await api('/api/alarm/stop', {}); } catch (e) {} refresh(); };
+$('alarmStop').onclick = stopAlarm; $('alarmStopTop').onclick = stopAlarm;
+$('alarmTest').onclick = async () => {
+  if (!confirm('This plays a LOUD siren for about 10 seconds' + ($('alarmVol').checked ? ' and turns the volume up to maximum' : '') + '. Continue?')) return;
+  try { await api('/api/alarm/test', {volume: $('alarmVol').checked}); } catch (e) {}
+  refresh();
+};
+
+$('testHold').onclick = async () => {
+  try {
+    await api('/api/test', {});
+    $('testMsg').textContent = 'Test started. The result arrives on Telegram (and in the log below).';
+  } catch (e) { $('testMsg').textContent = e.message; }
+};
+
+init();
+</script>
+</body>
+</html>

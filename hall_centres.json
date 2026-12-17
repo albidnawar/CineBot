@@ -1,0 +1,47 @@
+{
+ "b703aad0-e692-5ca0-a390-7ad443181c8f": {
+  "centre": 7.854,
+  "venueId": "429925b0-b1a5-42bd-b109-4d189c608797",
+  "measured": "2026-12-05"
+ },
+ "e1b66b23-df1a-551c-a430-1c21e922351f": {
+  "centre": 8.354,
+  "venueId": "429925b0-b1a5-42bd-b109-4d189c608797",
+  "measured": "2026-12-05"
+ },
+ "fa1c482d-f539-5b71-aa8c-544a1b0e2159": {
+  "centre": 9.354,
+  "venueId": "429925b0-b1a5-42bd-b109-4d189c608797",
+  "measured": "2026-12-05"
+ },
+ "c8665374-1ea3-5b9b-9592-60e507da1eb3": {
+  "centre": 14.854,
+  "venueId": "1ab63a71-af64-444f-85aa-d682bfd2609c",
+  "measured": "2026-12-05"
+ },
+ "4b6c9d44-5faa-5c17-927d-30e385f04bba": {
+  "centre": 5.623,
+  "venueId": "ec41bb92-83ea-4eeb-939f-67b1c6ab51bd",
+  "measured": "2026-12-05"
+ },
+ "96cedd40-e158-55e3-91df-828f782d92be": {
+  "centre": 5.138,
+  "venueId": "ec41bb92-83ea-4eeb-939f-67b1c6ab51bd",
+  "measured": "2026-12-05"
+ },
+ "69ed9926-64d3-576c-b047-5bfc22b87803": {
+  "centre": 14.354,
+  "venueId": "1ab63a71-af64-444f-85aa-d682bfd2609c",
+  "measured": "2026-12-05"
+ },
+ "c5ef2fa2-e3f3-52ee-8e65-fe15cd81d346": {
+  "centre": 7.354,
+  "venueId": "1ab63a71-af64-444f-85aa-d682bfd2609c",
+  "measured": "2026-12-05"
+ },
+ "6c8b89e6-6ebf-5186-9148-f6ae0b02f3c7": {
+  "centre": 6.837,
+  "venueId": "1ab63a71-af64-444f-85aa-d682bfd2609c",
+  "measured": "2026-12-05"
+ }
+}
